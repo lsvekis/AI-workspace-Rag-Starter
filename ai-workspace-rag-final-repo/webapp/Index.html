@@ -1,0 +1,102 @@
+<!doctype html>
+<html>
+  <head>
+    <base target="_top">
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>RAG Chat Tester</title>
+    <style>
+      body { font-family: Arial, sans-serif; margin: 16px; }
+      #chat { border: 1px solid #ccc; padding: 12px; height: 380px; overflow: auto; border-radius: 8px; }
+      .msg { margin: 10px 0; }
+      .role { font-weight: bold; }
+      .user { color: #111; }
+      .assistant { color: #0b3d91; }
+      #row { display: flex; gap: 8px; margin-top: 12px; }
+      #input { flex: 1; padding: 10px; border-radius: 8px; border: 1px solid #ccc; }
+      button { padding: 10px 14px; border-radius: 8px; border: 1px solid #ccc; cursor: pointer; }
+      small { color: #666; }
+      pre { white-space: pre-wrap; margin: 0; }
+    </style>
+  </head>
+  <body>
+    <h2>RAG Chat Tester</h2>
+    <small>Session is stored in your browser (localStorage).</small>
+
+    <div id="chat"></div>
+
+    <div id="row">
+      <input id="input" placeholder="Ask something..." />
+      <button id="send">Send</button>
+    </div>
+
+    <script>
+      const chat = document.getElementById('chat');
+      const input = document.getElementById('input');
+      const send = document.getElementById('send');
+
+      function uuid() {
+        return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => {
+          const r = Math.random() * 16 | 0, v = c === 'x' ? r : (r & 0x3 | 0x8);
+          return v.toString(16);
+        });
+      }
+
+      const sessionId = (() => {
+        const key = 'ragChatSessionId';
+        const existing = localStorage.getItem(key);
+        if (existing) return existing;
+        const id = uuid();
+        localStorage.setItem(key, id);
+        return id;
+      })();
+
+      function escapeHtml(s) {
+        return String(s).replace(/[&<>"']/g, m => ({
+          '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+        }[m]));
+      }
+
+      function add(role, text) {
+        const div = document.createElement('div');
+        div.className = 'msg';
+        div.innerHTML = `<div class="role ${role}">${role.toUpperCase()}</div><pre>${escapeHtml(text)}</pre>`;
+        chat.appendChild(div);
+        chat.scrollTop = chat.scrollHeight;
+      }
+
+      function callServer(message) {
+        return new Promise((resolve, reject) => {
+          google.script.run
+            .withSuccessHandler(resolve)
+            .withFailureHandler(err => reject(new Error(err && err.message ? err.message : String(err))))
+            .chatApi(message, sessionId);
+        });
+      }
+
+      async function run() {
+        const msg = input.value.trim();
+        if (!msg) return;
+        input.value = '';
+        add('user', msg);
+        send.disabled = true;
+
+        try {
+          const data = await callServer(msg);
+          if (!data || !data.ok) throw new Error((data && data.error) || 'Unknown error');
+          add('assistant', data.answer);
+        } catch (e) {
+          add('assistant', 'Error: ' + e.message);
+        } finally {
+          send.disabled = false;
+          input.focus();
+        }
+      }
+
+      send.addEventListener('click', run);
+      input.addEventListener('keydown', (e) => { if (e.key === 'Enter') run(); });
+
+      add('assistant', 'Ready. Make sure your Embeddings sheet has indexed content.');
+    </script>
+  </body>
+</html>

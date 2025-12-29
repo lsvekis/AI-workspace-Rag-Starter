@@ -1,0 +1,13 @@
+{
+  "name": "ai-workspace-rag-starter",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Apps Script + Gemini + RAG starter",
+  "scripts": {
+    "push": "clasp push",
+    "pull": "clasp pull"
+  },
+  "devDependencies": {
+    "@google/clasp": "^2.5.0"
+  }
+}
